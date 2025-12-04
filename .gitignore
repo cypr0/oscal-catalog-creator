@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+oscal/*.xml
+oscal/*.json
+.DS_Store

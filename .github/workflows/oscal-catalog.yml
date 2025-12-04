@@ -1,0 +1,63 @@
+name: Build & Validate OSCAL Catalog
+
+on:
+  push:
+    paths:
+      - 'md/**/*.md'
+      - 'scripts/**/*.py'
+      - 'schemes/**'
+      - '.github/workflows/oscal-catalog.yml'
+      - 'requirements.txt'
+  pull_request:
+    paths:
+      - 'md/**/*.md'
+      - 'scripts/**/*.py'
+      - 'schemes/**'
+      - '.github/workflows/oscal-catalog.yml'
+      - 'requirements.txt'
+
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Install xmllint (libxml2-utils)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-utils
+
+      - name: Generate OSCAL catalog (XML & JSON) from Markdown
+        run: |
+          python scripts/md2oscal_catalog.py
+
+      - name: Validate catalog XML against OSCAL XSD
+        run: |
+          xmllint --noout \
+            --schema schemes/oscal_catalog_schema.xsd \
+            oscal/catalog.xml
+
+      - name: Validate catalog JSON against OSCAL JSON Schema
+        run: |
+          python scripts/validate_catalog_json.py
+
+      - name: Fail if generated OSCAL files are not committed
+        run: |
+          if [ -n "$(git status --porcelain oscal/)" ]; then
+            echo "Generated OSCAL files in oscal/ differ from committed versions."
+            echo "Bitte lokal 'python scripts/md2oscal_catalog.py' ausführen und oscal/* commiten."
+            git status --porcelain oscal/
+            exit 1
+          fi
